@@ -58,14 +58,44 @@ def salvar_estado(estado):
 
 
 # ---------------------------------------------------------------- boletim
+def _com_download(url):
+    """Acrescenta download=1 ao link do SharePoint (força o arquivo em vez do visualizador)."""
+    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+    p = urlsplit(url)
+    q = [(k, v) for k, v in parse_qsl(p.query) if k.lower() != "download"] + [("download", "1")]
+    return urlunsplit((p.scheme, p.netloc, p.path, urlencode(q), p.fragment))
+
+
 def baixar_boletim():
-    r = requests.get(URL_BOLETIM, headers=HEADERS, timeout=60, allow_redirects=True)
+    s = requests.Session()
+    s.headers.update(HEADERS)
+
+    # 1) O link da Itaipu redireciona para um compartilhamento do SharePoint.
+    r = s.get(URL_BOLETIM, timeout=60, allow_redirects=True)
     r.raise_for_status()
-    if not r.content.startswith(b"%PDF"):
-        raise RuntimeError(
-            f"a resposta não é um PDF (content-type: {r.headers.get('content-type')})"
-        )
-    return r.content
+    if r.content.startswith(b"%PDF"):
+        return r.content
+    tentativas = [f"link original -> {r.url} ({r.headers.get('content-type')})"]
+
+    # 2) Pede o mesmo link do SharePoint com download=1.
+    r2 = s.get(_com_download(r.url), timeout=60, allow_redirects=True)
+    if r2.ok and r2.content.startswith(b"%PDF"):
+        return r2.content
+    tentativas.append(f"download=1 -> {r2.status_code} ({r2.headers.get('content-type')})")
+
+    # 3) Procura o endereço de download dentro da página do visualizador.
+    for pagina in (r.text, r2.text if r2.ok else ""):
+        m = re.search(r'"(?:\.|@microsoft\.graph\.)?downloadUrl"\s*:\s*"([^"]+)"', pagina)
+        if m:
+            link = m[1].encode().decode("unicode_escape").replace("\\/", "/")
+            r3 = s.get(link, timeout=60, allow_redirects=True)
+            if r3.ok and r3.content.startswith(b"%PDF"):
+                return r3.content
+            tentativas.append(f"downloadUrl -> {r3.status_code} ({r3.headers.get('content-type')})")
+            break
+
+    raise RuntimeError("a resposta não é um PDF. Tentativas: " + " | ".join(tentativas))
 
 
 def extrair_texto(pdf):
