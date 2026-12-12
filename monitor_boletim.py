@@ -30,6 +30,12 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+try:
+    import grafico  # opcional: precisa de matplotlib
+except Exception as _e:  # noqa: N816
+    grafico = None
+    print(f"Gráfico desativado: {_e}")
+
 URL_BOLETIM = "https://www.itaipu.gov.br/energia/hidrologia/boletim"
 FUSO = ZoneInfo("America/Sao_Paulo")
 ARQUIVO_ESTADO = os.environ.get("ARQUIVO_ESTADO", "estado.json")
@@ -201,6 +207,32 @@ def enviar_pdf(token, chats, pdf, legenda):
         )
 
 
+def enviar_foto(token, chats, imagem, legenda):
+    for chat in chats:
+        telegram(
+            token,
+            "sendPhoto",
+            data={"chat_id": chat, "caption": legenda},
+            files={"photo": ("grafico.png", imagem, "image/png")},
+        )
+
+
+def atualizar_grafico(token, chats, estado, dados, legenda, registrar=False):
+    """Registra a leitura no histórico, redesenha o gráfico e envia. Nunca derruba o monitor."""
+    if not grafico:
+        return
+    try:
+        if registrar:
+            grafico.registrar(dados)
+        caminho = grafico.gerar(dados, COTA_ALERTA)
+        if caminho:
+            with open(caminho, "rb") as f:
+                enviar_foto(token, chats, f.read(), legenda)
+        estado["hist_hash"] = grafico.hash_historico()
+    except Exception as e:
+        print(f"Gráfico não gerado: {e}")
+
+
 def enviar_texto(token, chats, texto):
     for chat in chats:
         telegram(token, "sendMessage", data={"chat_id": chat, "text": texto})
@@ -250,11 +282,20 @@ def verificar(token, chats, forcar=False):
                 legenda += "\n(primeira verificação: monitor ativo)"
             enviar_pdf(token, chats, pdf, legenda)
             if sig != estado.get("assinatura"):
-                estado = {"assinatura": sig, "detectado_em": momento.isoformat(), "aviso_atraso": False}
-                salvar_estado(estado)
+                estado.update(assinatura=sig, detectado_em=momento.isoformat(),
+                              aviso_atraso=False, ultimo_dados=dados)
+            atualizar_grafico(token, chats, estado, dados, "Gráfico atualizado", registrar=True)
+            salvar_estado(estado)
             print(f"[{momento:%d/%m %H:%M}] Boletim enviado.")
             return
         print(f"[{momento:%d/%m %H:%M}] Sem novidade.")
+
+    # Se o historico.csv foi editado à mão (ex.: leituras antigas incluídas),
+    # redesenha e envia o gráfico mesmo sem boletim novo.
+    if grafico and estado.get("ultimo_dados") and grafico.hash_historico() != estado.get("hist_hash"):
+        atualizar_grafico(token, chats, estado, estado["ultimo_dados"],
+                          "Gráfico atualizado (histórico editado)")
+        salvar_estado(estado)
 
     # Aviso único se ficar muito tempo sem boletim novo (site fora do ar,
     # link mudou, acesso bloqueado...). Só grava estado quando avisa.
