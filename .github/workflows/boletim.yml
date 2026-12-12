@@ -35,10 +35,10 @@ jobs:
 
       - name: Salvar estado
         run: |
-          if [ -n "$(git status --porcelain estado.json)" ]; then
+          if [ -n "$(git status --porcelain estado.json historico.csv grafico.png)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898338+github-actions[bot]@users.noreply.github.com"
-            git add estado.json
+            for f in estado.json historico.csv grafico.png; do if [ -e "$f" ]; then git add "$f"; fi; done
             git commit -m "Boletim atualizado"
             git push
           fi
