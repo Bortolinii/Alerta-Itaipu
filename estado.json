@@ -1,29 +1,29 @@
 {
-  "assinatura": "63ce6b077ad43e7a67fe4081df98e0d697a7fb5430f202941b72ff4875902055",
-  "detectado_em": "2026-12-22T22:37:55.112038-03:00",
+  "assinatura": "4a1cce367dea18c89cd58cbfafcbd0420bc8d51d2aab3516454494e1a22b618f",
+  "detectado_em": "2026-12-23T15:06:25.363305-03:00",
   "aviso_atraso": false,
   "ultimo_dados": {
-    "emissao": "22.12.2026",
-    "hora": "17:00",
-    "cota": 121.38,
+    "emissao": "23.12.2026",
+    "hora": "13:00",
+    "cota": 121.5,
     "estado": "INUNDAÇÕES MODERADAS",
     "previsao": [
       {
-        "data": "22/12",
-        "max": 121.99,
-        "min": 121.9
-      },
-      {
         "data": "23/12",
-        "max": 121.91,
+        "max": 121.97,
         "min": 121.64
       },
       {
         "data": "24/12",
-        "max": 121.96,
-        "min": 121.69
+        "max": 121.87,
+        "min": 121.61
+      },
+      {
+        "data": "25/12",
+        "max": 121.89,
+        "min": 121.41
       }
     ]
   },
-  "hist_hash": "69020907959d6d9db8d83aa2fe896df7aae22d201679d2fd273b6dc46e77c5d3"
+  "hist_hash": "935f8cfee5243a944479ff2ca9953b3355a36bd0d087f701ca7e12156afdc148"
 }
